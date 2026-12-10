@@ -239,14 +239,12 @@ app.post('/api/admin/vote/reset',auth,W(async(q,s)=>{if(q.body.confirm!=='RESET'
 
 
 // ---- stakeholders: a short form with no document uploads
-const STK=['Traditional ruler / Chief','Community leader','Religious leader','Association / union executive','Elder / Patron','Alumni leader','Other'];
 app.post('/api/register/stakeholder/:slug',(q,s,n)=>(q.params.slug===SLUG||isSH(q))?n():s.status(404).json({error:'Not found.'}),gate('voters'),W(async(q,s)=>{
  const b=q.body||{},T=k=>String(b[k]??'').trim(),bad=m=>s.status(400).json({error:m});
- for(const k of['fullName','gender','phone','email','address','lga','ward','stakeholderType','organisation'])if(!T(k))return bad('Please fill in all required fields.');
+ for(const k of['fullName','gender','phone','email','address','lga','ward'])if(!T(k))return bad('Please fill in all required fields.');
  if(!/^\S+@\S+\.\S+$/.test(T('email')))return bad('Please enter a valid email address.');
  const phone=T('phone').replace(/[\s-]/g,'');if(!/^\+?\d{10,14}$/.test(phone))return bad('Please enter a valid phone number.');
- if(!STK.includes(T('stakeholderType')))return bad('Invalid selection.');
- const data={};['fullName','gender','email','address','lga','ward','stakeholderType','organisation'].forEach(k=>data[k]=T(k));
+ const data={};['fullName','gender','email','address','lga','ward'].forEach(k=>data[k]=T(k));
  data.phone=phone;data.category='Stakeholder';
  const ref='FISUV-'+crypto.randomBytes(3).toString('hex').toUpperCase();
  try{await pool.query('INSERT INTO voters(ref,phone,data) VALUES($1,$2,$3)',[ref,phone,data])}
