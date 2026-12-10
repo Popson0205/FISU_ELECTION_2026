@@ -1,5 +1,14 @@
 const express=require('express'),multer=require('multer'),crypto=require('crypto'),{Pool}=require('pg');
 const app=express(),E=process.env;
+// ---- stakeholders get their own private link (and, optionally, their own hostname)
+const SLUG=String(E.STAKEHOLDER_PATH||'stakeholders').replace(/[^\w-]/g,'')||'stakeholders',SH=(E.STAKEHOLDER_HOST||'').toLowerCase().trim();
+const isSH=q=>!!SH&&q.hostname.toLowerCase()===SH,shPage=__dirname+'/views/stakeholder.html';
+if(SH)app.use((q,s,n)=>{if(!isSH(q))return n();
+ if(q.method==='GET'&&(q.path==='/'||q.path==='/index.html'))return s.sendFile(shPage);
+ if(['/logo.png','/geoestate.png','/style.css','/api/config'].includes(q.path)||q.path.startsWith('/api/register/stakeholder/'))return n();
+ s.status(404).send('Not found')});
+app.get('/s/:slug',(q,s)=>q.params.slug===SLUG?s.sendFile(shPage):s.status(404).send('Not found'));
+
 const pool=new Pool({connectionString:E.DATABASE_URL,ssl:{rejectUnauthorized:false}});
 const up=multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024}});
 const PASS=E.ADMIN_PASSWORD||'change-me';
@@ -16,7 +25,7 @@ async function sendMail(to,name,subject,text){
   return{sent:true};
  }catch(e){console.error(e);return{sent:false,error:e.message}}
 }
-app.use(express.json());app.use('/api',(q,s,n)=>{s.set('Cache-Control','no-store');n()});app.use(express.static('public'));app.get('/apply',(q,s)=>s.sendFile(__dirname+'/public/apply.html'));app.get('/register',(q,s)=>s.sendFile(__dirname+'/public/register.html'));app.get('/stakeholder',(q,s)=>s.sendFile(__dirname+'/public/stakeholder.html'));app.get('/admin',(q,s)=>s.sendFile(__dirname+'/public/admin.html'));
+app.use(express.json());app.use('/api',(q,s,n)=>{s.set('Cache-Control','no-store');n()});app.use(express.static('public'));app.get('/apply',(q,s)=>s.sendFile(__dirname+'/public/apply.html'));app.get('/register',(q,s)=>s.sendFile(__dirname+'/public/register.html'));app.get('/admin',(q,s)=>s.sendFile(__dirname+'/public/admin.html'));
 
 pool.query(`CREATE TABLE IF NOT EXISTS applicants(id SERIAL PRIMARY KEY,ref TEXT UNIQUE,data JSONB NOT NULL,status TEXT DEFAULT 'Pending',created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS files(applicant_id INT REFERENCES applicants(id) ON DELETE CASCADE,kind TEXT,mime TEXT,name TEXT,data BYTEA,PRIMARY KEY(applicant_id,kind));`).catch(e=>console.error('DB init failed',e));
@@ -229,20 +238,16 @@ app.post('/api/admin/vote/reset',auth,W(async(q,s)=>{if(q.body.confirm!=='RESET'
  await pool.query('TRUNCATE ballots,voted,candidates');await setS('vstate','pending');await setS('reveal',-1);s.json({ok:1})}));
 
 
-// ---- stakeholders: a form with no document uploads
+// ---- stakeholders: a short form with no document uploads
 const STK=['Traditional ruler / Chief','Community leader','Religious leader','Association / union executive','Elder / Patron','Alumni leader','Other'];
-app.post('/api/register/stakeholder',gate('voters'),W(async(q,s)=>{
+app.post('/api/register/stakeholder/:slug',(q,s,n)=>(q.params.slug===SLUG||isSH(q))?n():s.status(404).json({error:'Not found.'}),gate('voters'),W(async(q,s)=>{
  const b=q.body||{},T=k=>String(b[k]??'').trim(),bad=m=>s.status(400).json({error:m});
- for(const k of['fullName','gender','dob','phone','email','address','lga','ward','residency','stakeholderType','organisation'])if(!T(k))return bad('Please fill in all required fields.');
+ for(const k of['fullName','gender','phone','email','address','lga','ward','stakeholderType','organisation'])if(!T(k))return bad('Please fill in all required fields.');
  if(!/^\S+@\S+\.\S+$/.test(T('email')))return bad('Please enter a valid email address.');
  const phone=T('phone').replace(/[\s-]/g,'');if(!/^\+?\d{10,14}$/.test(phone))return bad('Please enter a valid phone number.');
- if(!['Indigene','Non-indigene'].includes(T('residency'))||!STK.includes(T('stakeholderType')))return bad('Invalid selection.');
- const nonInd=T('residency')==='Non-indigene',refPhone=T('refPhone').replace(/[\s-]/g,'');
- if(nonInd&&!(+T('years')>=5))return bad('Non-indigenes must have lived in the town for at least 5 years.');
- if(nonInd&&(!T('refName')||!/^\+?\d{10,14}$/.test(refPhone)))return bad("Please enter your referee's full name and a valid phone number.");
- if(nonInd&&refPhone===phone)return bad('Your referee cannot use your own phone number.');
- const data={};['fullName','gender','dob','email','address','lga','ward','residency','stakeholderType','organisation'].forEach(k=>data[k]=T(k));
- data.phone=phone;data.category='Stakeholder';if(nonInd){data.years=T('years');data.refName=T('refName');data.refPhone=refPhone}
+ if(!STK.includes(T('stakeholderType')))return bad('Invalid selection.');
+ const data={};['fullName','gender','email','address','lga','ward','stakeholderType','organisation'].forEach(k=>data[k]=T(k));
+ data.phone=phone;data.category='Stakeholder';
  const ref='FISUV-'+crypto.randomBytes(3).toString('hex').toUpperCase();
  try{await pool.query('INSERT INTO voters(ref,phone,data) VALUES($1,$2,$3)',[ref,phone,data])}
  catch(e){if(e.code==='23505')return s.status(409).json({error:'This phone number is already registered.'});throw e}
