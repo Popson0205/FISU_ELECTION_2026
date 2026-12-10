@@ -16,7 +16,7 @@ async function sendMail(to,name,subject,text){
   return{sent:true};
  }catch(e){console.error(e);return{sent:false,error:e.message}}
 }
-app.use(express.json());app.use('/api',(q,s,n)=>{s.set('Cache-Control','no-store');n()});app.use(express.static('public'));app.get('/apply',(q,s)=>s.sendFile(__dirname+'/public/apply.html'));app.get('/register',(q,s)=>s.sendFile(__dirname+'/public/register.html'));app.get('/admin',(q,s)=>s.sendFile(__dirname+'/public/admin.html'));
+app.use(express.json());app.use('/api',(q,s,n)=>{s.set('Cache-Control','no-store');n()});app.use(express.static('public'));app.get('/apply',(q,s)=>s.sendFile(__dirname+'/public/apply.html'));app.get('/register',(q,s)=>s.sendFile(__dirname+'/public/register.html'));app.get('/stakeholder',(q,s)=>s.sendFile(__dirname+'/public/stakeholder.html'));app.get('/admin',(q,s)=>s.sendFile(__dirname+'/public/admin.html'));
 
 pool.query(`CREATE TABLE IF NOT EXISTS applicants(id SERIAL PRIMARY KEY,ref TEXT UNIQUE,data JSONB NOT NULL,status TEXT DEFAULT 'Pending',created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS files(applicant_id INT REFERENCES applicants(id) ON DELETE CASCADE,kind TEXT,mime TEXT,name TEXT,data BYTEA,PRIMARY KEY(applicant_id,kind));`).catch(e=>console.error('DB init failed',e));
@@ -176,7 +176,7 @@ app.post('/api/vote/login',dev,W(async(q,s)=>{
  if(!v)return s.status(404).json({error:'Voter ID not found.'});
  if(v.status!=='Verified')return s.status(403).json({error:'This Voter ID has not been verified as eligible.'});
  if((await pool.query('SELECT 1 FROM voted WHERE voter_id=$1',[v.id])).rows[0])return s.status(403).json({error:'This Voter ID has already voted.'});
- s.json({name:v.data.fullName,category:v.data.category,session:sign({v:v.id,d:q.devId,exp:Date.now()+10*60000})})}));
+ s.json({name:v.data.fullName,category:v.data.category,photo:!!(await pool.query("SELECT 1 FROM voter_files WHERE voter_id=$1 AND kind='passport'",[v.id])).rows[0],session:sign({v:v.id,d:q.devId,exp:Date.now()+10*60000})})}));
 app.get('/api/vote/photo',W(async(q,s)=>{const o=unsign(q.query.s);if(!o)return s.sendStatus(401);
  const r=await pool.query("SELECT mime,data FROM voter_files WHERE voter_id=$1 AND kind='passport'",[o.v]);if(!r.rows[0])return s.sendStatus(404);s.type(r.rows[0].mime).send(r.rows[0].data)}));
 app.get('/api/vote/cand/:id',W(async(q,s)=>{if(!unsign(q.query.s))return s.sendStatus(401);return candPhoto(q,s)}));
@@ -227,6 +227,27 @@ app.post('/api/admin/vote/reveal',auth,W(async(q,s)=>{const S=await getS();if(S.
 app.post('/api/admin/vote/revoke/:id',auth,W(async(q,s)=>{await pool.query('UPDATE vdevices SET revoked=true WHERE id=$1',[+q.params.id]);s.json({ok:1})}));
 app.post('/api/admin/vote/reset',auth,W(async(q,s)=>{if(q.body.confirm!=='RESET')return s.status(400).json({error:'Type RESET to confirm.'});
  await pool.query('TRUNCATE ballots,voted,candidates');await setS('vstate','pending');await setS('reveal',-1);s.json({ok:1})}));
+
+
+// ---- stakeholders: a form with no document uploads
+const STK=['Traditional ruler / Chief','Community leader','Religious leader','Association / union executive','Elder / Patron','Alumni leader','Other'];
+app.post('/api/register/stakeholder',gate('voters'),W(async(q,s)=>{
+ const b=q.body||{},T=k=>String(b[k]??'').trim(),bad=m=>s.status(400).json({error:m});
+ for(const k of['fullName','gender','dob','phone','email','address','lga','ward','residency','stakeholderType','organisation'])if(!T(k))return bad('Please fill in all required fields.');
+ if(!/^\S+@\S+\.\S+$/.test(T('email')))return bad('Please enter a valid email address.');
+ const phone=T('phone').replace(/[\s-]/g,'');if(!/^\+?\d{10,14}$/.test(phone))return bad('Please enter a valid phone number.');
+ if(!['Indigene','Non-indigene'].includes(T('residency'))||!STK.includes(T('stakeholderType')))return bad('Invalid selection.');
+ const nonInd=T('residency')==='Non-indigene',refPhone=T('refPhone').replace(/[\s-]/g,'');
+ if(nonInd&&!(+T('years')>=5))return bad('Non-indigenes must have lived in the town for at least 5 years.');
+ if(nonInd&&(!T('refName')||!/^\+?\d{10,14}$/.test(refPhone)))return bad("Please enter your referee's full name and a valid phone number.");
+ if(nonInd&&refPhone===phone)return bad('Your referee cannot use your own phone number.');
+ const data={};['fullName','gender','dob','email','address','lga','ward','residency','stakeholderType','organisation'].forEach(k=>data[k]=T(k));
+ data.phone=phone;data.category='Stakeholder';if(nonInd){data.years=T('years');data.refName=T('refName');data.refPhone=refPhone}
+ const ref='FISUV-'+crypto.randomBytes(3).toString('hex').toUpperCase();
+ try{await pool.query('INSERT INTO voters(ref,phone,data) VALUES($1,$2,$3)',[ref,phone,data])}
+ catch(e){if(e.code==='23505')return s.status(409).json({error:'This phone number is already registered.'});throw e}
+ sendMail(data.email,data.fullName,`FISUEC 2026: Stakeholder registration received (${ref})`,`Dear ${data.fullName},\n\nYour stakeholder registration has been received.\n\nYour Voter ID: ${ref}\n\nThe electoral committee will review your details and you will receive another email with the outcome. Please keep your Voter ID for accreditation on election day.\n\nFISU Electoral Committee`);
+ s.json({ref})}));
 
 app.use((e,q,s,n)=>s.status(400).json({error:e.code==='LIMIT_FILE_SIZE'?'Each file must be 10MB or less.':'Upload failed.'}));
 app.listen(E.PORT||3000,()=>console.log('FISU forms running'));

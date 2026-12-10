@@ -5,7 +5,8 @@
 <main class="wrap"><div class="choices">
 <a class="choice" href="/register"><h2>Voters Registration</h2><p>Register to vote in the upcoming FISU election.</p><p class="winl" id="vw"></p><span class="go">Register now →</span></a>
 <a class="choice" href="/apply"><h2>Applicant</h2><p>Apply for an executive position and get your election form.</p><p class="winl" id="aw"></p><span class="go">Apply now →</span></a>
+<a class="choice wide" href="/stakeholder"><h2>Stakeholders Registration</h2><p>For community leaders and other stakeholders. Fill in the form only, no documents to upload.</p><p class="winl" id="sw"></p><span class="go">Register as a stakeholder →</span></a>
 </div></main><script>
 fetch('/api/config').then(r=>r.json()).then(c=>{const t=w=>w.state==='open'?'Open · closes '+w.close+', 11:59pm':w.state==='before'?'Opens '+w.open:'Closed on '+w.close;
- for(const[el,w]of[[vw,c.windows.voters],[aw,c.windows.apply]]){el.textContent=t(w);el.className='winl '+w.state}})
+ for(const[el,w]of[[vw,c.windows.voters],[sw,c.windows.voters],[aw,c.windows.apply]]){el.textContent=t(w);el.className='winl '+w.state}})
 </script><footer class="site-foot"><div class="cp">© Federation of Ido-Osun Students' Union · National Headquarter</div><div class="pw"><span>Powered by</span><img src="geoestate.png" alt="GeoEstate Spatial Intelligence"><b>GeoEstate NIG Limited</b></div></footer></body></html>

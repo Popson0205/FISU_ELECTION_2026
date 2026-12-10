@@ -15,6 +15,7 @@ body{background:var(--deep);min-height:100vh;color:#fff}#app{max-width:900px;mar
 </style></head><body class="pg"><div id="app"></div><div class="pw dk"><span>Powered by</span><img src="geoestate.png" alt="GeoEstate Spatial Intelligence"><b>GeoEstate NIG Limited</b></div>
 <script>
 const $=id=>document.getElementById(id),app=$('app');
+const NOPIC='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="110" height="136"><rect width="110" height="136" fill="#eee"/><circle cx="55" cy="52" r="24" fill="#c9b8a4"/><path d="M12 136c0-34 20-52 43-52s43 18 43 52z" fill="#c9b8a4"/></svg>');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let dev=localStorage.getItem('fisu_dev'),S=null,ballot=[],ci=0,choice={},idle;
 const api=async(u,o={})=>{const h={'Content-Type':'application/json'};if(dev)h['x-device']=dev;if(S)h['x-session']=S.session;
@@ -29,7 +30,7 @@ function pairView(m=''){S=null;clearTimeout(idle);show(`<h2>Authorise this devic
 function loginView(m=''){S=null;clearTimeout(idle);choice={};show(`<h2>Voter login</h2><p>Enter your Voter ID (for example FISUV-A1B2C3).</p><input id="rid" class="big" autocomplete="off" autocapitalize="characters" placeholder="FISUV-XXXXXX"><br><br><button class="btn" id="lb">Continue</button><p class="err" id="le">${esc(m)}</p>`);
  const go=async()=>{$('lb').disabled=true;try{S=await api('/api/vote/login',{method:'POST',body:{ref:$('rid').value}});confirmView()}catch(e){if(e.code==='DEVICE')return pairView(e.message);$('le').textContent=e.message;$('lb').disabled=false}};
  $('lb').onclick=go;$('rid').onkeydown=e=>e.key==='Enter'&&go();$('rid').focus()}
-function confirmView(){arm();show(`<div style="text-align:center"><h2>Is this you?</h2><img src="/api/vote/photo?s=${encodeURIComponent(S.session)}" alt="" style="width:170px;height:210px;object-fit:cover;border-radius:12px;border:4px solid var(--orange)"><h2>${esc(S.name)}</h2><p>${esc(S.category)}</p></div><br><div class="nav"><button class="btn" style="background:#777" id="no">No, cancel</button><button class="btn" id="yes">Yes, start voting</button></div>`);
+function confirmView(){arm();show(`<div style="text-align:center"><h2>Is this you?</h2><img src="${S.photo?'/api/vote/photo?s='+encodeURIComponent(S.session):NOPIC}" alt="" style="width:170px;height:210px;object-fit:cover;border-radius:12px;border:4px solid var(--orange)"><h2>${esc(S.name)}</h2><p>${esc(S.category)}</p></div><br><div class="nav"><button class="btn" style="background:#777" id="no">No, cancel</button><button class="btn" id="yes">Yes, start voting</button></div>`);
  $('no').onclick=()=>loginView();$('yes').onclick=async()=>{try{ballot=await api('/api/vote/ballot');choice={};ci=0;ballotView()}catch(e){fail(e)}}}
 function ballotView(){arm();const p=ballot[ci],n=ballot.length,sel=choice[p.position],q=encodeURIComponent(S.session);
  show(`<div class="prog"><i style="width:${ci/n*100}%"></i></div><p>Position ${ci+1} of ${n}</p><h1 style="margin:0">${esc(p.position)}</h1><p>Tap a candidate to select.</p>
