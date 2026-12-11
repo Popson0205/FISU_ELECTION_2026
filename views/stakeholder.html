@@ -29,7 +29,7 @@
 <script>
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const NOPIC='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="110" height="136"><rect width="110" height="136" fill="#eee"/><circle cx="55" cy="52" r="24" fill="#c9b8a4"/><path d="M12 136c0-34 20-52 43-52s43 18 43 52z" fill="#c9b8a4"/></svg>');
-const SLUG=location.pathname.startsWith('/s/')?location.pathname.split('/')[2]:'_';let last;
+const seg=location.pathname.split('/').filter(Boolean),SLUG=seg[0]==='s'?seg[1]:(seg[0]||'_');let last;
 fetch('/api/config').then(r=>r.json()).then(c=>{const w=c.windows.voters;
  if(w.state==='open')wn.textContent='Open from '+w.open+' to '+w.close+' (deadline 11:59pm).';else{gate.hidden=true;cl.hidden=false;cmsg.textContent=w.msg}});
 agree.onchange=()=>cont.disabled=!agree.checked;

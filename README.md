@@ -6,5 +6,5 @@
 
 ## Stakeholders (private link)
 The stakeholders form is not listed on the home page. Share this link only in their group:
-`https://YOUR-APP-URL/s/<STAKEHOLDER_PATH>`  (set the `STAKEHOLDER_PATH` variable to a private word, e.g. `ido-leaders-2026`).
+`https://YOUR-APP-URL/<STAKEHOLDER_PATH>` (the older `/s/<STAKEHOLDER_PATH>` form also works)  (set the `STAKEHOLDER_PATH` variable to a private word, e.g. `ido-leaders-2026`).
 Optional: point a custom domain at the service and set `STAKEHOLDER_HOST=leaders.yourdomain.com`. That hostname shows only the stakeholders form.

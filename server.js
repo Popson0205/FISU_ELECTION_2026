@@ -7,7 +7,9 @@ if(SH)app.use((q,s,n)=>{if(!isSH(q))return n();
  if(q.method==='GET'&&(q.path==='/'||q.path==='/index.html'))return s.sendFile(shPage);
  if(['/logo.png','/geoestate.png','/style.css','/api/config'].includes(q.path)||q.path.startsWith('/api/register/stakeholder/'))return n();
  s.status(404).send('Not found')});
-app.get('/s/:slug',(q,s)=>q.params.slug===SLUG?s.sendFile(shPage):s.status(404).send('Not found'));
+const sameSlug=x=>String(x||'').toLowerCase()===SLUG.toLowerCase();
+app.get('/s/:slug',(q,s)=>sameSlug(q.params.slug)?s.sendFile(shPage):s.status(404).send('Not found'));
+if(!['register','apply','vote','screen','admin','api','s'].includes(SLUG.toLowerCase()))app.get('/'+SLUG,(q,s)=>s.sendFile(shPage));
 
 const pool=new Pool({connectionString:E.DATABASE_URL,ssl:{rejectUnauthorized:false}});
 const up=multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024}});
@@ -239,7 +241,7 @@ app.post('/api/admin/vote/reset',auth,W(async(q,s)=>{if(q.body.confirm!=='RESET'
 
 
 // ---- stakeholders: a short form with no document uploads
-app.post('/api/register/stakeholder/:slug',(q,s,n)=>(q.params.slug===SLUG||isSH(q))?n():s.status(404).json({error:'Not found.'}),gate('voters'),W(async(q,s)=>{
+app.post('/api/register/stakeholder/:slug',(q,s,n)=>(sameSlug(q.params.slug)||isSH(q))?n():s.status(404).json({error:'Not found.'}),gate('voters'),W(async(q,s)=>{
  const b=q.body||{},T=k=>String(b[k]??'').trim(),bad=m=>s.status(400).json({error:m});
  for(const k of['fullName','gender','phone','email','address','lga','ward'])if(!T(k))return bad('Please fill in all required fields.');
  if(!/^\S+@\S+\.\S+$/.test(T('email')))return bad('Please enter a valid email address.');
