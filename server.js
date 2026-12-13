@@ -32,7 +32,7 @@ app.use(express.json());app.use('/api',(q,s,n)=>{s.set('Cache-Control','no-store
 pool.query(`CREATE TABLE IF NOT EXISTS applicants(id SERIAL PRIMARY KEY,ref TEXT UNIQUE,data JSONB NOT NULL,status TEXT DEFAULT 'Pending',created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS files(applicant_id INT REFERENCES applicants(id) ON DELETE CASCADE,kind TEXT,mime TEXT,name TEXT,data BYTEA,PRIMARY KEY(applicant_id,kind));`).catch(e=>console.error('DB init failed',e));
 
-const WIN={apply:{name:'application portal',open:E.APPLY_OPEN||'2026-10-14T00:00:00+01:00',close:E.APPLY_CLOSE||'2026-11-15T23:59:59+01:00'},
+const WIN={apply:{name:'application portal',open:E.APPLY_OPEN||'2026-10-14T00:00:00+01:00',close:E.APPLY_CLOSE||'2026-12-22T23:59:59+01:00'},
  voters:{name:'voters registration portal',open:E.VOTE_OPEN||'2026-10-19T00:00:00+01:00',close:E.VOTE_CLOSE||'2026-12-13T23:59:59+01:00'}};
 const dd=x=>new Date(x).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Africa/Lagos'});
 const state=k=>{const n=Date.now(),w=WIN[k];return n<new Date(w.open)?'before':n>new Date(w.close)?'closed':'open'};
