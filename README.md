@@ -8,3 +8,9 @@
 The stakeholders form is not listed on the home page. Share this link only in their group:
 `https://YOUR-APP-URL/<STAKEHOLDER_PATH>` (the older `/s/<STAKEHOLDER_PATH>` form also works)  (set the `STAKEHOLDER_PATH` variable to a private word, e.g. `ido-leaders-2026`).
 Optional: point a custom domain at the service and set `STAKEHOLDER_HOST=leaders.yourdomain.com`. That hostname shows only the stakeholders form.
+
+## Disqualification evidence
+Disqualifying someone now requires a written reason (saved on their record). A disqualified person's profile has
+**Print evidence sheet (PDF)** (one A4 page: details, reason, duplicate-receipt check and the uploaded documents),
+and the Applicants / Voters toolbars have **Evidence PDF (disqualified)** (one page per disqualified person).
+All printed PDFs carry a CONFIDENTIAL note and a "Signed: FISUEC 2026 Electoral Committee" line.
