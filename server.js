@@ -9,7 +9,7 @@ if(SH)app.use((q,s,n)=>{if(!isSH(q))return n();
  s.status(404).send('Not found')});
 const sameSlug=x=>String(x||'').toLowerCase()===SLUG.toLowerCase();
 app.get('/s/:slug',(q,s)=>sameSlug(q.params.slug)?s.sendFile(shPage):s.status(404).send('Not found'));
-if(!['register','apply','vote','screen','admin','api','s'].includes(SLUG.toLowerCase()))app.get('/'+SLUG,(q,s)=>s.sendFile(shPage));
+if(!['register','secondary','apply','vote','screen','admin','api','s'].includes(SLUG.toLowerCase()))app.get('/'+SLUG,(q,s)=>s.sendFile(shPage));
 
 const pool=new Pool({connectionString:E.DATABASE_URL,ssl:{rejectUnauthorized:false}});
 const up=multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024}});
@@ -27,14 +27,15 @@ async function sendMail(to,name,subject,text){
   return{sent:true};
  }catch(e){console.error(e);return{sent:false,error:e.message}}
 }
-app.use(express.json());app.use('/api',(q,s,n)=>{s.set('Cache-Control','no-store');n()});app.use(express.static('public'));app.get('/apply',(q,s)=>s.sendFile(__dirname+'/public/apply.html'));app.get('/register',(q,s)=>s.sendFile(__dirname+'/public/register.html'));app.get('/admin',(q,s)=>s.sendFile(__dirname+'/public/admin.html'));
+app.use(express.json());app.use('/api',(q,s,n)=>{s.set('Cache-Control','no-store');n()});app.use(express.static('public'));app.get('/apply',(q,s)=>s.sendFile(__dirname+'/public/apply.html'));app.get('/register',(q,s)=>s.sendFile(__dirname+'/public/register.html'));app.get('/secondary',(q,s)=>s.sendFile(__dirname+'/public/secondary.html'));app.get('/admin',(q,s)=>s.sendFile(__dirname+'/public/admin.html'));
 
 pool.query(`CREATE TABLE IF NOT EXISTS applicants(id SERIAL PRIMARY KEY,ref TEXT UNIQUE,data JSONB NOT NULL,status TEXT DEFAULT 'Pending',created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS files(applicant_id INT REFERENCES applicants(id) ON DELETE CASCADE,kind TEXT,mime TEXT,name TEXT,data BYTEA,PRIMARY KEY(applicant_id,kind));
 ALTER TABLE applicants ADD COLUMN IF NOT EXISTS reason TEXT;`).catch(e=>console.error('DB init failed',e));
 
 const WIN={apply:{name:'application portal',open:E.APPLY_OPEN||'2026-10-14T00:00:00+01:00',close:E.APPLY_CLOSE||'2026-11-15T23:59:59+01:00'},
- voters:{name:'voters registration portal',open:E.VOTE_OPEN||'2026-10-19T00:00:00+01:00',close:E.VOTE_CLOSE||'2026-12-22T23:59:59+01:00'}};
+ voters:{name:'voters registration portal',open:E.VOTE_OPEN||'2026-10-19T00:00:00+01:00',close:E.VOTE_CLOSE||'2026-12-22T23:59:59+01:00'},
+ secondary:{name:'secondary school registration portal',open:E.SEC_OPEN||'2026-12-24T00:00:00+01:00',close:E.SEC_CLOSE||'2026-12-24T23:59:59+01:00'}};
 const dd=x=>new Date(x).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Africa/Lagos'});
 const state=k=>{const n=Date.now(),w=WIN[k];return n<new Date(w.open)?'before':n>new Date(w.close)?'closed':'open'};
 const msg=k=>{const w=WIN[k];return state(k)==='before'?`The ${w.name} opens on ${dd(w.open)}.`:`The ${w.name} closed on ${dd(w.close)} at 11:59pm.`};
@@ -46,7 +47,8 @@ app.get('/api/config',(q,s)=>s.json({bank:E.BANK_NAME||'',accName:E.ACCOUNT_NAME
 
 pool.query(`CREATE TABLE IF NOT EXISTS voters(id SERIAL PRIMARY KEY,ref TEXT UNIQUE,phone TEXT UNIQUE,data JSONB NOT NULL,status TEXT DEFAULT 'Pending',created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS voter_files(voter_id INT REFERENCES voters(id) ON DELETE CASCADE,kind TEXT,mime TEXT,name TEXT,data BYTEA,PRIMARY KEY(voter_id,kind));
-ALTER TABLE voters ADD COLUMN IF NOT EXISTS reason TEXT;`).catch(e=>console.error('DB init failed',e));
+ALTER TABLE voters ADD COLUMN IF NOT EXISTS reason TEXT;
+ALTER TABLE voters ADD COLUMN IF NOT EXISTS dkey TEXT UNIQUE;`).catch(e=>console.error('DB init failed',e));
 const FILES=[['passport',1],['admission',1],['lgaProof',1],['receipt',1]];
 app.post('/api/apply',gate('apply'),up.fields(FILES.map(([name])=>({name,maxCount:1}))),async(q,s)=>{
  try{
@@ -190,7 +192,7 @@ app.post('/api/vote/login',dev,W(async(q,s)=>{
  if(!v)return s.status(404).json({error:'Voter ID not found.'});
  if(v.status!=='Verified')return s.status(403).json({error:'This Voter ID has not been verified as eligible.'});
  if((await pool.query('SELECT 1 FROM voted WHERE voter_id=$1',[v.id])).rows[0])return s.status(403).json({error:'This Voter ID has already voted.'});
- s.json({name:v.data.fullName,category:v.data.category,photo:!!(await pool.query("SELECT 1 FROM voter_files WHERE voter_id=$1 AND kind='passport'",[v.id])).rows[0],session:sign({v:v.id,d:q.devId,exp:Date.now()+10*60000})})}));
+ s.json({name:v.data.fullName,category:v.data.category+(v.data.category==='Secondary school'?' · '+v.data.school:''),photo:!!(await pool.query("SELECT 1 FROM voter_files WHERE voter_id=$1 AND kind='passport'",[v.id])).rows[0],session:sign({v:v.id,d:q.devId,exp:Date.now()+10*60000})})}));
 app.get('/api/vote/photo',W(async(q,s)=>{const o=unsign(q.query.s);if(!o)return s.sendStatus(401);
  const r=await pool.query("SELECT mime,data FROM voter_files WHERE voter_id=$1 AND kind='passport'",[o.v]);if(!r.rows[0])return s.sendStatus(404);s.type(r.rows[0].mime).send(r.rows[0].data)}));
 app.get('/api/vote/cand/:id',W(async(q,s)=>{if(!unsign(q.query.s))return s.sendStatus(401);return candPhoto(q,s)}));
@@ -255,6 +257,21 @@ app.post('/api/register/stakeholder/:slug',(q,s,n)=>(sameSlug(q.params.slug)||is
  try{await pool.query('INSERT INTO voters(ref,phone,data) VALUES($1,$2,$3)',[ref,phone,data])}
  catch(e){if(e.code==='23505')return s.status(409).json({error:'This phone number is already registered.'});throw e}
  sendMail(data.email,data.fullName,`FISUEC 2026: Stakeholder registration received (${ref})`,`Dear ${data.fullName},\n\nYour stakeholder registration has been received.\n\nYour Voter ID: ${ref}\n\nThe electoral committee will review your details and you will receive another email with the outcome. Please keep your Voter ID for accreditation on election day.\n\nFISU Electoral Committee`);
+ s.json({ref})}));
+
+// ---- secondary school: name, address and school only; accredited (Verified) immediately
+app.post('/api/register/secondary',gate('secondary'),W(async(q,s)=>{
+ const b=q.body||{},T=k=>String(b[k]??'').trim().replace(/\s+/g,' '),bad=m=>s.status(400).json({error:m});
+ if((await getS()).state==='closed')return s.status(403).json({error:'Voting has ended. Registration is closed.'});
+ const data={fullName:T('fullName'),address:T('address'),school:T('school'),category:'Secondary school'};
+ if(!data.fullName||!data.address||!data.school)return bad('Please fill in all required fields.');
+ if(!/^\p{L}/u.test(data.fullName)||data.fullName.length>80||data.address.length>200||data.school.length>120)return bad('Please check your entries.');
+ // same name (in any word order) at the same school = same person
+ const plain=x=>x.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').split(/\s+/).filter(Boolean);
+ const dkey=plain(data.fullName).sort().join(' ')+'|'+plain(data.school).join(' ');
+ const ref='FISUV-'+crypto.randomBytes(3).toString('hex').toUpperCase();
+ try{await pool.query("INSERT INTO voters(ref,data,status,dkey) VALUES($1,$2,'Verified',$3)",[ref,data,dkey])}
+ catch(e){if(e.code==='23505')return s.status(409).json({error:'This name is already registered for this school. Please see the electoral committee for your Voter ID.'});throw e}
  s.json({ref})}));
 
 // ---- duplicate payment-receipt check (identical files across applicants and voters)

@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FISU Secondary School Registration</title><link rel="icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Hanken+Grotesk:wght@400;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script></head><body class="pg">
+<header class="hero"><a class="back" href="/">← Back</a><br><img src="logo.png" alt="FISU logo"><h1>Secondary School Registration</h1><p>FISUEC 2026 · Federation of Ido-Osun Students' Union</p></header>
+<main class="wrap">
+<section class="card" id="cl" hidden><h2>Registration is not open</h2><p id="cmsg"></p><p><a class="btn sm" style="text-decoration:none;display:inline-block" href="/">Back to home</a></p></section>
+<form id="f" hidden><section class="card"><h2>Your details</h2>
+<p class="note">You are accredited as soon as you submit. Register once only.</p>
+<div class="grid">
+<label class="full">Full name<input name="fullName" required maxlength="80" autocomplete="off"></label>
+<label class="full">Home address<textarea name="address" rows="2" required maxlength="200"></textarea></label>
+<label class="full">Name of secondary school<input name="school" required maxlength="120" autocomplete="off"></label></div></section>
+<button class="btn" id="go">Register</button><p class="err" id="err" role="alert"></p></form>
+<section class="card done" id="ok" hidden><h2 style="border:0;padding:0">You are accredited</h2><p id="who"></p><p>Your Voter ID:</p><div class="ref" id="ref"></div>
+<p><b>Write it down or screenshot this screen.</b> You need it to vote.</p><p><button class="btn" id="png">Download voter card (PNG)</button></p>
+<p><button class="btn alt" id="again">Register another person</button></p></section>
+</main><footer class="site-foot"><div class="cp">© Federation of Ido-Osun Students' Union · National Headquarter</div><div class="pw"><span>Powered by</span><img src="geoestate.png" alt="GeoEstate Spatial Intelligence"><b>GeoEstate NIG Limited</b></div></footer>
+<script>
+const $=id=>document.getElementById(id),f=$('f');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+fetch('/api/config').then(r=>r.json()).then(c=>{const w=c.windows.secondary;if(w.state==='open')f.hidden=false;else{$('cl').hidden=false;$('cmsg').textContent=w.msg}});
+let last;
+f.onsubmit=async e=>{e.preventDefault();$('err').textContent='';$('go').disabled=true;$('go').textContent='Submitting…';
+ try{const v=Object.fromEntries(new FormData(f));const r=await fetch('/api/register/secondary',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)});const d=await r.json();
+  if(!r.ok)throw new Error(d.error);last={ref:d.ref,v};f.hidden=true;$('ok').hidden=false;$('ref').textContent=d.ref;$('who').textContent=v.fullName+' · '+v.school;scrollTo(0,0)}
+ catch(x){$('err').textContent=x.message}
+ $('go').disabled=false;$('go').textContent='Register'};
+$('again').onclick=()=>{f.reset();$('ok').hidden=true;f.hidden=false;scrollTo(0,0)};
+$('png').onclick=async()=>{const{ref,v}=last,el=document.createElement('div');el.style.cssText='position:fixed;left:-10000px;top:0';
+ el.innerHTML=`<div class="profile"><div class="top"><img src="logo.png"><div><b>FISU Voters Accreditation Card</b><span>FISUEC 2026 · Voter ID: ${ref}</span></div></div><div class="qbadge">✔ Verified</div><div class="id"><div><h3>${esc(v.fullName)}</h3><div class="pos">Category:<b>Secondary school</b></div></div></div><dl><dt>Voter ID</dt><dd>${ref}</dd><dt>School</dt><dd>${esc(v.school)}</dd><dt>Address</dt><dd>${esc(v.address)}</dd></dl><div class="ft">Keep this card · Knowledge is Power · FISU-NHQ</div></div>`;
+ document.body.appendChild(el);
+ await Promise.all([...el.querySelectorAll('img')].map(i=>i.complete?1:new Promise(r=>i.onload=i.onerror=r)));
+ const c=await html2canvas(el.firstChild,{scale:3,backgroundColor:null});el.remove();
+ const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=`FISU-Voter-Card-${ref}.png`;a.click()};
+</script></body></html>

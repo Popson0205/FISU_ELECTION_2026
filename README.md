@@ -1,4 +1,6 @@
 # FISU Election Form App
+**Secondary school registration:** `/secondary` (name, address, school). Records are saved as Verified immediately.
+Open on 24 December 2026 only; change with `SEC_OPEN` / `SEC_CLOSE`. It also closes when voting is ended.
 1. Neon: create a project, copy the connection string.
 2. Push this folder to GitHub. Railway (or Render): deploy from GitHub; build `npm install`, start `npm start`.
 3. Env vars: see `.env.example` (DATABASE_URL, ADMIN_PASSWORD required).
